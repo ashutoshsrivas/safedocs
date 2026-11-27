@@ -24,7 +24,7 @@ echo "  postgres"
 
 echo "  document files (already AES-256-GCM encrypted)"
 docker run --rm -v safedocs_files:/data:ro -v "${OUT}:/backup" alpine:3 \
-  sh -c "tar -czf /backup/files.tar.gz -C /data . && chown $(id -u):$(id -g) /backup/files.tar.gz"
+  sh -c "tar -czf /backup/files.tar.gz -C /data . && chown $(id -u):$(id -g) /backup/files.tar.gz && chmod 600 /backup/files.tar.gz"
 
 echo "  blockchain (crypto material, secrets, ledgers — nodes pause briefly)"
 (cd "${ROOT}/blockchain/network" && ./network.sh backup)

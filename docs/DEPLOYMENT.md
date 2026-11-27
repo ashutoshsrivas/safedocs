@@ -110,6 +110,9 @@ Lifecycle Manager.
 | Task | How |
 | --- | --- |
 | Update the app | `git pull && cd deploy && docker compose up -d --build web` (migrations run on start) |
+| Check a deployment | `BASE=https://<DOMAIN> ./deploy/scripts/smoke-test.sh` — 32 end-to-end checks on the real ledger; test documents are revoked afterwards |
+| Disk housekeeping | Weekly cron: `docker builder prune -f --filter until=168h; docker image prune -f` |
+| Small instances | `sudo SWAP_GB=2 INSTALL_AWSCLI=0 ./deploy/scripts/ec2-bootstrap.sh`; use at least 20 GB of disk (the web image build needs about 4 GB) |
 | Upgrade chaincode | edit `blockchain/chaincode/safedocs`, run `./network.sh deploy` (sequence and version bump automatically) |
 | Logs | `docker compose logs -f web` (JSON lines; ship to CloudWatch with the CloudWatch agent) |
 | Health monitoring | Point Route 53 health checks or UptimeRobot at `https://<DOMAIN>/api/health` |
