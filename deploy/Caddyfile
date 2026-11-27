@@ -1,6 +1,7 @@
 {
-	email {$ACME_EMAIL}
 	# Caddy is the edge: it ignores client-supplied X-Forwarded-For and sets the real client IP.
+	# Optional: uncomment to receive Let's Encrypt expiry notices (Caddy renews automatically).
+	# email it-admin@example.edu
 }
 
 {$DOMAIN} {

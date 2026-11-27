@@ -59,7 +59,7 @@ Give the web container (UID 1001) ownership of the identity files, then check he
 cd /opt/safedocs/deploy
 cp .env.example .env
 ./scripts/generate-secrets.sh        # fills POSTGRES_PASSWORD, SESSION_SECRET, STORAGE_ENCRYPTION_KEY, HASH_PEPPER, admin password
-nano .env                            # set DOMAIN, ACME_EMAIL, APP_URL, BOOTSTRAP_ADMIN_EMAIL, institution details
+nano .env                            # set DOMAIN, APP_URL, BOOTSTRAP_ADMIN_EMAIL, institution details
 docker compose up -d --build
 docker compose logs -f web           # wait for "document worker started"
 ```

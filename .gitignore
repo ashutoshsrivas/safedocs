@@ -5,3 +5,7 @@ backups/
 
 # Local tooling
 .claude/
+
+# SSH keys and certificates — never commit
+*.pem
+*.key

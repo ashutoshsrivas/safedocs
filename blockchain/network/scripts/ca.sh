@@ -60,13 +60,20 @@ prepare_ca_home() {
 
 wait_for_ca() {
   ca_settings "$1"
-  local i
+  local i probe_home
+  # fabric-ca's TLS certificate carries the same subject as its signing CA, which
+  # OpenSSL (curl) misreads as self-signed. Probe with fabric-ca-client (Go TLS),
+  # the same stack every Fabric component uses, so the chain is actually verified.
+  probe_home="$(mktemp -d)"
   for i in $(seq 1 60); do
-    if [[ -s "${CA_TLS_CERT}" ]] && curl -sf --cacert "${CA_TLS_CERT}" "https://localhost:${CA_PORT}/cainfo" >/dev/null 2>&1; then
+    if [[ -s "${CA_TLS_CERT}" ]] && FABRIC_CA_CLIENT_HOME="${probe_home}" fabric-ca-client getcainfo \
+        -u "https://localhost:${CA_PORT}" --caname "${CA_NAME}" --tls.certfiles "${CA_TLS_CERT}" >/dev/null 2>&1; then
+      rm -rf "${probe_home}"
       return 0
     fi
     sleep 1
   done
+  rm -rf "${probe_home}"
   docker logs --tail 30 "${CA_CONTAINER}" >&2 || true
   fatal "${CA_NAME} did not become ready on localhost:${CA_PORT}"
 }

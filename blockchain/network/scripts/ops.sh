@@ -89,6 +89,19 @@ wait_for_health() {
   fatal "${name} is not healthy (http://127.0.0.1:${port}/healthz)"
 }
 
+# Peer core.yaml = the release's sample config with the Docker VM endpoint disabled.
+# Chaincode runs as an external service (ccaas), so peers never need the Docker
+# socket (mounting it would give them root on the host) and /healthz stays green.
+render_peer_config() {
+  local src="${FABRIC_BIN_DIR}/config/core.yaml" dest="${BUILD_DIR}/peercfg/core.yaml"
+  [[ -f "${src}" ]] || fatal "Missing ${src}; run './network.sh prereq'"
+  mkdir -p "$(dirname "${dest}")"
+  sed 's#^    endpoint: unix:///var/run/docker.sock$#    endpoint: ""#' "${src}" > "${dest}"
+  grep -q '^    endpoint: ""$' "${dest}" || fatal "Could not disable the Docker VM endpoint in ${dest}"
+  grep -q 'ccaas_builder' "${dest}" || fatal "${src} has no ccaas_builder external builder"
+  chmod 644 "${dest}"
+}
+
 network_up() {
   check_docker
   check_binaries
@@ -100,6 +113,7 @@ network_up() {
   start_cas
   create_orderer_org
   create_peer_org
+  render_peer_config
 
   step "Starting orderers and peers"
   local services=() i
@@ -128,6 +142,10 @@ export_identity() {
   local keys=( "${msp}"/keystore/* )
   (( ${#keys[@]} == 1 )) || fatal "Expected exactly one private key in ${msp}/keystore"
 
+  # A previous --uid export hands the folder to the container user; take it back first.
+  if [[ -d "${APP_IDENTITY_DIR}" && ! -w "${APP_IDENTITY_DIR}" ]]; then
+    docker_root_sh "${APP_IDENTITY_DIR}:/identity" "chown -R $(id -u):$(id -g) /identity"
+  fi
   mkdir -p "${APP_IDENTITY_DIR}"
   chmod 700 "${APP_IDENTITY_DIR}"
   ( umask 077
@@ -154,8 +172,9 @@ export_identity() {
   fi
 
   local subject expiry
-  subject="$(openssl x509 -in "${APP_IDENTITY_DIR}/cert.pem" -noout -subject 2>/dev/null || true)"
-  expiry="$(openssl x509 -in "${APP_IDENTITY_DIR}/cert.pem" -noout -enddate 2>/dev/null | cut -d= -f2 || true)"
+  # Read from the enrolled MSP copy: the exported files may now belong to another UID.
+  subject="$(openssl x509 -in "${msp}/signcerts/cert.pem" -noout -subject 2>/dev/null || true)"
+  expiry="$(openssl x509 -in "${msp}/signcerts/cert.pem" -noout -enddate 2>/dev/null | cut -d= -f2 || true)"
   success "Exported ${APP_IDENTITY_NAME} (${subject#subject=}; expires ${expiry})"
   log "Files: cert.pem key.pem tls-ca.pem fabric.env (mode 600)"
 }

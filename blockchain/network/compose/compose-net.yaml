@@ -45,6 +45,8 @@ x-orderer-env: &orderer-env
 
 x-peer-env: &peer-env
   FABRIC_LOGGING_SPEC: ${FABRIC_LOGGING_SPEC:-INFO}
+  # Rendered by network.sh (render_peer_config): sample core.yaml without the Docker VM endpoint.
+  FABRIC_CFG_PATH: /etc/hyperledger/peercfg
   CORE_PEER_TLS_ENABLED: "true"
   CORE_PEER_PROFILE_ENABLED: "false"
   CORE_PEER_TLS_CERT_FILE: /etc/hyperledger/fabric/tls/server.crt
@@ -170,6 +172,7 @@ services:
     volumes:
       - ../organizations/peerOrganizations/geu.safedocs.internal/peers/peer0.geu.safedocs.internal/msp:/etc/hyperledger/fabric/msp:ro
       - ../organizations/peerOrganizations/geu.safedocs.internal/peers/peer0.geu.safedocs.internal/tls:/etc/hyperledger/fabric/tls:ro
+      - ../build/peercfg:/etc/hyperledger/peercfg:ro
       - peer0:/var/hyperledger/production
     ports:
       - "127.0.0.1:7051:7051"
@@ -198,6 +201,7 @@ services:
     volumes:
       - ../organizations/peerOrganizations/geu.safedocs.internal/peers/peer1.geu.safedocs.internal/msp:/etc/hyperledger/fabric/msp:ro
       - ../organizations/peerOrganizations/geu.safedocs.internal/peers/peer1.geu.safedocs.internal/tls:/etc/hyperledger/fabric/tls:ro
+      - ../build/peercfg:/etc/hyperledger/peercfg:ro
       - peer1:/var/hyperledger/production
     ports:
       - "127.0.0.1:8051:8051"

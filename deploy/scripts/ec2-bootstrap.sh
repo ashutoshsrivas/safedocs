@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Prepare a fresh Ubuntu 24.04 LTS EC2 instance for SafeDocs.
+# Prepare a fresh Ubuntu 24.04/26.04 LTS EC2 instance for SafeDocs.
 #   sudo ./deploy/scripts/ec2-bootstrap.sh
-# Installs Docker Engine + Compose v2, jq, AWS CLI; hardens Docker logging; sets up
-# a host firewall, automatic security updates, fail2ban and swap. Safe to re-run.
+#   sudo SWAP_GB=2 INSTALL_AWSCLI=0 ./deploy/scripts/ec2-bootstrap.sh   # small instances
+# Installs Docker Engine + Compose v2, jq, AWS CLI (optional); hardens Docker logging;
+# sets up a host firewall, automatic security updates, fail2ban and swap. Safe to re-run.
 set -euo pipefail
 
 [[ ${EUID} -eq 0 ]] || { echo "Run with sudo." >&2; exit 1; }
@@ -41,7 +42,9 @@ systemctl restart docker
 usermod -aG docker "${TARGET_USER}"
 
 echo "==> AWS CLI v2 (for S3 backups)"
-if ! command -v aws >/dev/null 2>&1; then
+if [[ "${INSTALL_AWSCLI:-1}" != "1" ]]; then
+  echo "    skipped (INSTALL_AWSCLI=0)"
+elif ! command -v aws >/dev/null 2>&1; then
   arch="$(uname -m)"
   tmp="$(mktemp -d)"
   curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-${arch}.zip" -o "${tmp}/awscliv2.zip"
@@ -50,9 +53,13 @@ if ! command -v aws >/dev/null 2>&1; then
   rm -rf "${tmp}"
 fi
 
-echo "==> Swap (4 GB) for small instances"
-if ! swapon --show | grep -q . && [[ ! -f /swapfile ]]; then
-  fallocate -l 4G /swapfile
+SWAP_GB="${SWAP_GB:-4}"
+echo "==> Swap (${SWAP_GB} GB) for small instances"
+free_gb=$(( $(df --output=avail -k / | tail -1) / 1024 / 1024 ))
+if (( free_gb < SWAP_GB + 4 )); then
+  echo "    skipped: only ${free_gb} GB free on / (need ${SWAP_GB} GB + 4 GB headroom). Grow the disk and re-run."
+elif ! swapon --show | grep -q . && [[ ! -f /swapfile ]]; then
+  fallocate -l "${SWAP_GB}G" /swapfile
   chmod 600 /swapfile
   mkswap /swapfile
   swapon /swapfile
