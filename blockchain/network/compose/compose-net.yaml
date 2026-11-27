@@ -1,0 +1,204 @@
+# SafeDocs ordering service (3-node Raft) and GraphicEra peers.
+# Every host port is bound to 127.0.0.1: nothing here is reachable from outside
+# the EC2 host. The web app reaches the peers over the `safedocs_fabric` network.
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "50m"
+    max-file: "5"
+
+x-node: &node
+  restart: unless-stopped
+  logging: *logging
+  security_opt:
+    - no-new-privileges:true
+  ulimits:
+    nofile:
+      soft: 65536
+      hard: 65536
+  working_dir: /root
+  networks:
+    - fabric
+
+x-orderer-env: &orderer-env
+  FABRIC_LOGGING_SPEC: ${FABRIC_LOGGING_SPEC:-INFO}
+  ORDERER_GENERAL_LISTENADDRESS: 0.0.0.0
+  ORDERER_GENERAL_LOCALMSPID: OrdererMSP
+  ORDERER_GENERAL_LOCALMSPDIR: /var/hyperledger/orderer/msp
+  ORDERER_GENERAL_TLS_ENABLED: "true"
+  ORDERER_GENERAL_TLS_PRIVATEKEY: /var/hyperledger/orderer/tls/server.key
+  ORDERER_GENERAL_TLS_CERTIFICATE: /var/hyperledger/orderer/tls/server.crt
+  ORDERER_GENERAL_TLS_ROOTCAS: "[/var/hyperledger/orderer/tls/ca.crt]"
+  ORDERER_GENERAL_CLUSTER_CLIENTCERTIFICATE: /var/hyperledger/orderer/tls/server.crt
+  ORDERER_GENERAL_CLUSTER_CLIENTPRIVATEKEY: /var/hyperledger/orderer/tls/server.key
+  ORDERER_GENERAL_CLUSTER_ROOTCAS: "[/var/hyperledger/orderer/tls/ca.crt]"
+  ORDERER_GENERAL_BOOTSTRAPMETHOD: none
+  ORDERER_CHANNELPARTICIPATION_ENABLED: "true"
+  ORDERER_ADMIN_TLS_ENABLED: "true"
+  ORDERER_ADMIN_TLS_CERTIFICATE: /var/hyperledger/orderer/tls/server.crt
+  ORDERER_ADMIN_TLS_PRIVATEKEY: /var/hyperledger/orderer/tls/server.key
+  ORDERER_ADMIN_TLS_ROOTCAS: "[/var/hyperledger/orderer/tls/ca.crt]"
+  ORDERER_ADMIN_TLS_CLIENTAUTHREQUIRED: "true"
+  ORDERER_ADMIN_TLS_CLIENTROOTCAS: "[/var/hyperledger/orderer/tls/ca.crt]"
+  ORDERER_METRICS_PROVIDER: prometheus
+
+x-peer-env: &peer-env
+  FABRIC_LOGGING_SPEC: ${FABRIC_LOGGING_SPEC:-INFO}
+  CORE_PEER_TLS_ENABLED: "true"
+  CORE_PEER_PROFILE_ENABLED: "false"
+  CORE_PEER_TLS_CERT_FILE: /etc/hyperledger/fabric/tls/server.crt
+  CORE_PEER_TLS_KEY_FILE: /etc/hyperledger/fabric/tls/server.key
+  CORE_PEER_TLS_ROOTCERT_FILE: /etc/hyperledger/fabric/tls/ca.crt
+  CORE_PEER_LOCALMSPID: GraphicEraMSP
+  CORE_PEER_MSPCONFIGPATH: /etc/hyperledger/fabric/msp
+  CORE_PEER_GATEWAY_ENABLED: "true"
+  CORE_LEDGER_STATE_STATEDATABASE: goleveldb
+  CORE_LEDGER_HISTORY_ENABLEHISTORYDATABASE: "true"
+  CORE_CHAINCODE_EXECUTETIMEOUT: 120s
+  CORE_METRICS_PROVIDER: prometheus
+
+networks:
+  fabric:
+    name: safedocs_fabric
+    external: true
+
+volumes:
+  orderer0:
+    name: safedocs_orderer0
+  orderer1:
+    name: safedocs_orderer1
+  orderer2:
+    name: safedocs_orderer2
+  peer0:
+    name: safedocs_peer0_geu
+  peer1:
+    name: safedocs_peer1_geu
+
+services:
+  # ---------------------------------------------------------------- orderers
+  orderer0.safedocs.internal:
+    <<: *node
+    image: hyperledger/fabric-orderer:${FABRIC_VERSION:-2.5.16}
+    container_name: orderer0.safedocs.internal
+    hostname: orderer0.safedocs.internal
+    labels:
+      service: hyperledger-fabric
+      safedocs.component: orderer
+    environment:
+      <<: *orderer-env
+      ORDERER_GENERAL_LISTENPORT: "7050"
+      ORDERER_ADMIN_LISTENADDRESS: 0.0.0.0:7053
+      ORDERER_OPERATIONS_LISTENADDRESS: 0.0.0.0:9443
+    command: orderer
+    volumes:
+      - ../organizations/ordererOrganizations/safedocs.internal/orderers/orderer0.safedocs.internal/msp:/var/hyperledger/orderer/msp:ro
+      - ../organizations/ordererOrganizations/safedocs.internal/orderers/orderer0.safedocs.internal/tls:/var/hyperledger/orderer/tls:ro
+      - orderer0:/var/hyperledger/production/orderer
+    ports:
+      - "127.0.0.1:7050:7050"
+      - "127.0.0.1:7053:7053"
+      - "127.0.0.1:9443:9443"
+
+  orderer1.safedocs.internal:
+    <<: *node
+    image: hyperledger/fabric-orderer:${FABRIC_VERSION:-2.5.16}
+    container_name: orderer1.safedocs.internal
+    hostname: orderer1.safedocs.internal
+    labels:
+      service: hyperledger-fabric
+      safedocs.component: orderer
+    environment:
+      <<: *orderer-env
+      ORDERER_GENERAL_LISTENPORT: "8050"
+      ORDERER_ADMIN_LISTENADDRESS: 0.0.0.0:8053
+      ORDERER_OPERATIONS_LISTENADDRESS: 0.0.0.0:9444
+    command: orderer
+    volumes:
+      - ../organizations/ordererOrganizations/safedocs.internal/orderers/orderer1.safedocs.internal/msp:/var/hyperledger/orderer/msp:ro
+      - ../organizations/ordererOrganizations/safedocs.internal/orderers/orderer1.safedocs.internal/tls:/var/hyperledger/orderer/tls:ro
+      - orderer1:/var/hyperledger/production/orderer
+    ports:
+      - "127.0.0.1:8050:8050"
+      - "127.0.0.1:8053:8053"
+      - "127.0.0.1:9444:9444"
+
+  orderer2.safedocs.internal:
+    <<: *node
+    image: hyperledger/fabric-orderer:${FABRIC_VERSION:-2.5.16}
+    container_name: orderer2.safedocs.internal
+    hostname: orderer2.safedocs.internal
+    labels:
+      service: hyperledger-fabric
+      safedocs.component: orderer
+    environment:
+      <<: *orderer-env
+      ORDERER_GENERAL_LISTENPORT: "9050"
+      ORDERER_ADMIN_LISTENADDRESS: 0.0.0.0:9053
+      ORDERER_OPERATIONS_LISTENADDRESS: 0.0.0.0:9445
+    command: orderer
+    volumes:
+      - ../organizations/ordererOrganizations/safedocs.internal/orderers/orderer2.safedocs.internal/msp:/var/hyperledger/orderer/msp:ro
+      - ../organizations/ordererOrganizations/safedocs.internal/orderers/orderer2.safedocs.internal/tls:/var/hyperledger/orderer/tls:ro
+      - orderer2:/var/hyperledger/production/orderer
+    ports:
+      - "127.0.0.1:9050:9050"
+      - "127.0.0.1:9053:9053"
+      - "127.0.0.1:9445:9445"
+
+  # ------------------------------------------------------------------- peers
+  peer0.geu.safedocs.internal:
+    <<: *node
+    image: hyperledger/fabric-peer:${FABRIC_VERSION:-2.5.16}
+    container_name: peer0.geu.safedocs.internal
+    hostname: peer0.geu.safedocs.internal
+    labels:
+      service: hyperledger-fabric
+      safedocs.component: peer
+    environment:
+      <<: *peer-env
+      CORE_PEER_ID: peer0.geu.safedocs.internal
+      CORE_PEER_ADDRESS: peer0.geu.safedocs.internal:7051
+      CORE_PEER_LISTENADDRESS: 0.0.0.0:7051
+      CORE_PEER_CHAINCODEADDRESS: peer0.geu.safedocs.internal:7052
+      CORE_PEER_CHAINCODELISTENADDRESS: 0.0.0.0:7052
+      CORE_PEER_GOSSIP_BOOTSTRAP: peer1.geu.safedocs.internal:8051
+      CORE_PEER_GOSSIP_EXTERNALENDPOINT: peer0.geu.safedocs.internal:7051
+      CORE_OPERATIONS_LISTENADDRESS: 0.0.0.0:9446
+      CHAINCODE_AS_A_SERVICE_BUILDER_CONFIG: '{"peername":"peer0geu"}'
+    command: peer node start
+    volumes:
+      - ../organizations/peerOrganizations/geu.safedocs.internal/peers/peer0.geu.safedocs.internal/msp:/etc/hyperledger/fabric/msp:ro
+      - ../organizations/peerOrganizations/geu.safedocs.internal/peers/peer0.geu.safedocs.internal/tls:/etc/hyperledger/fabric/tls:ro
+      - peer0:/var/hyperledger/production
+    ports:
+      - "127.0.0.1:7051:7051"
+      - "127.0.0.1:9446:9446"
+
+  peer1.geu.safedocs.internal:
+    <<: *node
+    image: hyperledger/fabric-peer:${FABRIC_VERSION:-2.5.16}
+    container_name: peer1.geu.safedocs.internal
+    hostname: peer1.geu.safedocs.internal
+    labels:
+      service: hyperledger-fabric
+      safedocs.component: peer
+    environment:
+      <<: *peer-env
+      CORE_PEER_ID: peer1.geu.safedocs.internal
+      CORE_PEER_ADDRESS: peer1.geu.safedocs.internal:8051
+      CORE_PEER_LISTENADDRESS: 0.0.0.0:8051
+      CORE_PEER_CHAINCODEADDRESS: peer1.geu.safedocs.internal:8052
+      CORE_PEER_CHAINCODELISTENADDRESS: 0.0.0.0:8052
+      CORE_PEER_GOSSIP_BOOTSTRAP: peer0.geu.safedocs.internal:7051
+      CORE_PEER_GOSSIP_EXTERNALENDPOINT: peer1.geu.safedocs.internal:8051
+      CORE_OPERATIONS_LISTENADDRESS: 0.0.0.0:9447
+      CHAINCODE_AS_A_SERVICE_BUILDER_CONFIG: '{"peername":"peer1geu"}'
+    command: peer node start
+    volumes:
+      - ../organizations/peerOrganizations/geu.safedocs.internal/peers/peer1.geu.safedocs.internal/msp:/etc/hyperledger/fabric/msp:ro
+      - ../organizations/peerOrganizations/geu.safedocs.internal/peers/peer1.geu.safedocs.internal/tls:/etc/hyperledger/fabric/tls:ro
+      - peer1:/var/hyperledger/production
+    ports:
+      - "127.0.0.1:8051:8051"
+      - "127.0.0.1:9447:9447"

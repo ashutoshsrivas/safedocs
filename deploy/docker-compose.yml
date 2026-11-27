@@ -1,0 +1,112 @@
+# SafeDocs application stack for a single EC2 host.
+#
+#   caddy  :80/:443  automatic HTTPS (Let's Encrypt) → web:3000
+#   web              Next.js frontend + backend + background worker
+#   postgres         register database (no host port)
+#
+# The Fabric network runs from blockchain/network (its own compose project) on the
+# external docker network `safedocs_fabric`; the web container joins that network to
+# reach the peers by their TLS host names. Start the blockchain first.
+#
+#   cd deploy && cp .env.example .env && ./scripts/generate-secrets.sh
+#   docker compose up -d --build
+
+name: safedocs-app
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "50m"
+    max-file: "5"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      POSTGRES_DB: safedocs
+      POSTGRES_USER: safedocs
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
+      POSTGRES_INITDB_ARGS: "--data-checksums"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U safedocs -d safedocs"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - internal
+
+  web:
+    build:
+      context: ../web
+    image: safedocs-web:latest
+    restart: unless-stopped
+    logging: *logging
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgres://safedocs:${POSTGRES_PASSWORD}@postgres:5432/safedocs
+      STORAGE_LOCAL_DIR: /data/files
+      FABRIC_CERT_PATH: /fabric/cert.pem
+      FABRIC_KEY_PATH: /fabric/key.pem
+      FABRIC_TLS_CA_PATH: /fabric/tls-ca.pem
+      TRUST_PROXY: "true"
+    volumes:
+      - files:/data/files
+      - ../blockchain/network/app-identity:/fabric:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /app/.next/cache:uid=1001,gid=1001
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    networks:
+      - internal
+      - fabric
+
+  caddy:
+    image: caddy:2.11-alpine
+    restart: unless-stopped
+    logging: *logging
+    depends_on:
+      - web
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in deploy/.env}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in deploy/.env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - internal
+
+volumes:
+  pgdata:
+    name: safedocs_pgdata
+  files:
+    name: safedocs_files
+  caddy_data:
+    name: safedocs_caddy_data
+  caddy_config:
+    name: safedocs_caddy_config
+
+networks:
+  internal:
+    name: safedocs_internal
+  fabric:
+    name: safedocs_fabric
+    external: true

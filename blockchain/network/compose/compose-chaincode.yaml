@@ -1,0 +1,45 @@
+# SafeDocs chaincode running as an external service (ccaas).
+# Peers dial safedocs-chaincode:9999 over the private docker network; no host
+# port is published. CHAINCODE_ID/CHAINCODE_IMAGE are set by `./network.sh deploy`
+# and persisted in build/chaincode.env.
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
+networks:
+  fabric:
+    name: safedocs_fabric
+    external: true
+
+services:
+  safedocs-chaincode:
+    image: ${CHAINCODE_IMAGE:-safedocs-chaincode:latest}
+    # Built locally by `./network.sh deploy`; never pulled from a registry.
+    pull_policy: never
+    container_name: safedocs-chaincode
+    hostname: safedocs-chaincode
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    logging: *logging
+    labels:
+      service: hyperledger-fabric
+      safedocs.component: chaincode
+    environment:
+      CHAINCODE_SERVER_ADDRESS: 0.0.0.0:9999
+      CHAINCODE_ID: ${CHAINCODE_ID:-not-deployed}
+      SAFEDOCS_ISSUER_MSPS: ${SAFEDOCS_ISSUER_MSPS:-GraphicEraMSP}
+      CORE_CHAINCODE_LOGGING_LEVEL: ${CHAINCODE_LOG_LEVEL:-info}
+    expose:
+      - "9999"
+    networks:
+      - fabric

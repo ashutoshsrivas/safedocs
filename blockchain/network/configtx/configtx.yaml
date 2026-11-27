@@ -1,0 +1,146 @@
+# SafeDocs channel configuration (Hyperledger Fabric 2.5, no system channel).
+# Relative paths are resolved relative to this file by configtxgen.
+
+Organizations:
+  - &OrdererOrg
+    Name: OrdererMSP
+    ID: OrdererMSP
+    MSPDir: ../organizations/ordererOrganizations/safedocs.internal/msp
+    Policies:
+      Readers:
+        Type: Signature
+        Rule: "OR('OrdererMSP.member')"
+      Writers:
+        Type: Signature
+        Rule: "OR('OrdererMSP.member')"
+      Admins:
+        Type: Signature
+        Rule: "OR('OrdererMSP.admin')"
+    OrdererEndpoints:
+      - orderer0.safedocs.internal:7050
+      - orderer1.safedocs.internal:8050
+      - orderer2.safedocs.internal:9050
+
+  - &GraphicEra
+    Name: GraphicEraMSP
+    ID: GraphicEraMSP
+    MSPDir: ../organizations/peerOrganizations/geu.safedocs.internal/msp
+    Policies:
+      Readers:
+        Type: Signature
+        Rule: "OR('GraphicEraMSP.admin', 'GraphicEraMSP.peer', 'GraphicEraMSP.client')"
+      Writers:
+        Type: Signature
+        Rule: "OR('GraphicEraMSP.admin', 'GraphicEraMSP.client')"
+      Admins:
+        Type: Signature
+        Rule: "OR('GraphicEraMSP.admin')"
+      Endorsement:
+        Type: Signature
+        Rule: "OR('GraphicEraMSP.peer')"
+    # Encoded in the channel genesis block (Application section), so no
+    # separate anchor peer config update is required.
+    AnchorPeers:
+      - Host: peer0.geu.safedocs.internal
+        Port: 7051
+      - Host: peer1.geu.safedocs.internal
+        Port: 8051
+
+Capabilities:
+  Channel: &ChannelCapabilities
+    V2_0: true
+  Orderer: &OrdererCapabilities
+    V2_0: true
+  Application: &ApplicationCapabilities
+    V2_5: true
+
+Application: &ApplicationDefaults
+  Organizations:
+  Policies:
+    Readers:
+      Type: ImplicitMeta
+      Rule: "ANY Readers"
+    Writers:
+      Type: ImplicitMeta
+      Rule: "ANY Writers"
+    Admins:
+      Type: ImplicitMeta
+      Rule: "MAJORITY Admins"
+    LifecycleEndorsement:
+      Type: ImplicitMeta
+      Rule: "MAJORITY Endorsement"
+    Endorsement:
+      Type: ImplicitMeta
+      Rule: "MAJORITY Endorsement"
+  Capabilities:
+    <<: *ApplicationCapabilities
+
+Orderer: &OrdererDefaults
+  OrdererType: etcdraft
+  BatchTimeout: 1s
+  BatchSize:
+    MaxMessageCount: 100
+    AbsoluteMaxBytes: 10 MB
+    PreferredMaxBytes: 2 MB
+  EtcdRaft:
+    Consenters:
+      - Host: orderer0.safedocs.internal
+        Port: 7050
+        ClientTLSCert: ../organizations/ordererOrganizations/safedocs.internal/orderers/orderer0.safedocs.internal/tls/server.crt
+        ServerTLSCert: ../organizations/ordererOrganizations/safedocs.internal/orderers/orderer0.safedocs.internal/tls/server.crt
+      - Host: orderer1.safedocs.internal
+        Port: 8050
+        ClientTLSCert: ../organizations/ordererOrganizations/safedocs.internal/orderers/orderer1.safedocs.internal/tls/server.crt
+        ServerTLSCert: ../organizations/ordererOrganizations/safedocs.internal/orderers/orderer1.safedocs.internal/tls/server.crt
+      - Host: orderer2.safedocs.internal
+        Port: 9050
+        ClientTLSCert: ../organizations/ordererOrganizations/safedocs.internal/orderers/orderer2.safedocs.internal/tls/server.crt
+        ServerTLSCert: ../organizations/ordererOrganizations/safedocs.internal/orderers/orderer2.safedocs.internal/tls/server.crt
+    Options:
+      TickInterval: 500ms
+      ElectionTick: 10
+      HeartbeatTick: 1
+      MaxInflightBlocks: 5
+      SnapshotIntervalSize: 16 MB
+  Organizations:
+  Policies:
+    Readers:
+      Type: ImplicitMeta
+      Rule: "ANY Readers"
+    Writers:
+      Type: ImplicitMeta
+      Rule: "ANY Writers"
+    Admins:
+      Type: ImplicitMeta
+      Rule: "MAJORITY Admins"
+    BlockValidation:
+      Type: ImplicitMeta
+      Rule: "ANY Writers"
+
+Channel: &ChannelDefaults
+  Policies:
+    Readers:
+      Type: ImplicitMeta
+      Rule: "ANY Readers"
+    Writers:
+      Type: ImplicitMeta
+      Rule: "ANY Writers"
+    Admins:
+      Type: ImplicitMeta
+      Rule: "MAJORITY Admins"
+  Capabilities:
+    <<: *ChannelCapabilities
+
+Profiles:
+  ChannelUsingRaft:
+    <<: *ChannelDefaults
+    Orderer:
+      <<: *OrdererDefaults
+      Organizations:
+        - *OrdererOrg
+      Capabilities: *OrdererCapabilities
+    Application:
+      <<: *ApplicationDefaults
+      Organizations:
+        - *GraphicEra
+      Capabilities: *ApplicationCapabilities

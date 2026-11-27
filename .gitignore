@@ -1,0 +1,7 @@
+# Secrets and generated data — never commit
+deploy/.env
+backups/
+.DS_Store
+
+# Local tooling
+.claude/

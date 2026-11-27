@@ -1,0 +1,57 @@
+# Fabric Certificate Authorities (one per organisation).
+# Started by `./network.sh up`; all host ports are bound to 127.0.0.1 only.
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
+x-ca: &ca
+  image: hyperledger/fabric-ca:${CA_VERSION:-1.5.22}
+  restart: unless-stopped
+  logging: *logging
+  labels:
+    service: hyperledger-fabric
+    safedocs.component: ca
+  security_opt:
+    - no-new-privileges:true
+  command: fabric-ca-server start
+  networks:
+    - fabric
+
+networks:
+  fabric:
+    name: safedocs_fabric
+    external: true
+
+services:
+  ca_geu:
+    <<: *ca
+    container_name: ca_geu
+    hostname: ca.geu.safedocs.internal
+    environment:
+      - FABRIC_CA_HOME=/etc/hyperledger/fabric-ca-server
+      - FABRIC_CA_SERVER_PORT=7054
+      - FABRIC_CA_SERVER_OPERATIONS_LISTENADDRESS=0.0.0.0:17054
+      - FABRIC_CA_SERVER_METRICS_PROVIDER=prometheus
+    ports:
+      - "127.0.0.1:7054:7054"
+      - "127.0.0.1:17054:17054"
+    volumes:
+      - ../organizations/fabric-ca/geu:/etc/hyperledger/fabric-ca-server
+
+  ca_orderer:
+    <<: *ca
+    container_name: ca_orderer
+    hostname: ca.safedocs.internal
+    environment:
+      - FABRIC_CA_HOME=/etc/hyperledger/fabric-ca-server
+      - FABRIC_CA_SERVER_PORT=9054
+      - FABRIC_CA_SERVER_OPERATIONS_LISTENADDRESS=0.0.0.0:19054
+      - FABRIC_CA_SERVER_METRICS_PROVIDER=prometheus
+    ports:
+      - "127.0.0.1:9054:9054"
+      - "127.0.0.1:19054:19054"
+    volumes:
+      - ../organizations/fabric-ca/orderer:/etc/hyperledger/fabric-ca-server

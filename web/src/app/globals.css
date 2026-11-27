@@ -1,0 +1,111 @@
+@import "tailwindcss";
+
+/*
+ * SafeDocs "registry ink" theme.
+ * Ink blue for structure and actions, seal green for verified, void red for revoked,
+ * amber for in-progress. Gold is reserved for the verification seal.
+ */
+@theme {
+  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-plex-serif), ui-serif, Georgia, serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-ink-950: #0a1630;
+  --color-ink-900: #0f1f3d;
+  --color-ink-800: #14284b;
+  --color-ink-700: #23406f;
+  --color-ink-600: #345a93;
+  --color-ink-300: #9fb2d0;
+  --color-ink-200: #c9d4e6;
+  --color-ink-100: #e3e9f3;
+  --color-ink-50: #f2f5fa;
+
+  --color-canvas: #f3f5f9;
+  --color-surface: #ffffff;
+  --color-line: #dde3ec;
+  --color-line-strong: #c3ccda;
+  --color-text: #172033;
+  --color-muted: #5b6678;
+  --color-faint: #8a94a6;
+
+  --color-seal-800: #084633;
+  --color-seal-700: #0b5a42;
+  --color-seal-600: #0f6b4f;
+  --color-seal-100: #d9efe4;
+  --color-seal-50: #edf7f2;
+
+  --color-void-700: #8f1f16;
+  --color-void-600: #a8261b;
+  --color-void-100: #f6dfdb;
+  --color-void-50: #fcf1ef;
+
+  --color-pending-700: #7c5100;
+  --color-pending-600: #9a6500;
+  --color-pending-100: #f8e8c4;
+  --color-pending-50: #fdf6e6;
+
+  --color-gold: #a87a1f;
+  --color-gold-light: #d9b866;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--color-canvas);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: "kern", "tnum" 0;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-ink-600);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--color-ink-200);
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  dialog::backdrop {
+    background: rgb(10 22 48 / 0.45);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* The verification seal: one orchestrated reveal on load. */
+@keyframes seal-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92) rotate(-8deg);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(0);
+  }
+}
+.seal-reveal {
+  animation: seal-in 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes seal-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.seal-ring {
+  transform-origin: center;
+  animation: seal-spin 120s linear infinite;
+}
