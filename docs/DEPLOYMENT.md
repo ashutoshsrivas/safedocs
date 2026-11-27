@@ -110,6 +110,7 @@ Lifecycle Manager.
 | Task | How |
 | --- | --- |
 | Update the app | `git pull && cd deploy && docker compose up -d --build web` (migrations run on start) |
+| Set or reset a password | `ssh -t … "/opt/safedocs/deploy/scripts/set-password.sh <email>"` (hidden prompt, no forced change, unlocks the account; `--create` adds an administrator) |
 | Check a deployment | `BASE=https://<DOMAIN> ./deploy/scripts/smoke-test.sh` — 32 end-to-end checks on the real ledger; test documents are revoked afterwards |
 | Disk housekeeping | Weekly cron: `docker builder prune -f --filter until=168h; docker image prune -f` |
 | Small instances | `sudo SWAP_GB=2 INSTALL_AWSCLI=0 ./deploy/scripts/ec2-bootstrap.sh`; use at least 20 GB of disk (the web image build needs about 4 GB) |
